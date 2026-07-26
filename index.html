@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>통합과학2 금속의 부식과 산화 · 환원 탐구 시뮬레이터</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            touch-action: manipulation;
+        }
+        .glow-oxidation {
+            box-shadow: 0 0 25px rgba(239, 68, 68, 0.6);
+            border-color: #ef4444 !important;
+        }
+        .glow-reduction {
+            box-shadow: 0 0 25px rgba(59, 130, 246, 0.6);
+            border-color: #3b82f6 !important;
+        }
+        /* Custom styled range slider for tablet touch accessibility */
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 28px;
+            width: 28px;
+            border-radius: 50%;
+            background: #f59e0b;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.7);
+            border: 3px solid #ffffff;
+        }
+        input[type=range]::-moz-range-thumb {
+            height: 28px;
+            width: 28px;
+            border-radius: 50%;
+            background: #f59e0b;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.7);
+            border: 3px solid #ffffff;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col justify-between p-3 sm:p-6 select-none">
+
+    <!-- 헤더 영역 -->
+    <header class="max-w-6xl mx-auto w-full text-center mb-3">
+        <div class="inline-block px-3 py-1 bg-amber-950/80 text-amber-300 rounded-full text-xs sm:text-sm font-semibold tracking-wide mb-1 border border-amber-700/50">
+            고등학교 1학년 통합과학2 | 우리 생활 속 산화 환원 반응
+        </div>
+        <h1 class="text-2xl sm:text-4xl font-black text-white tracking-tight">
+            ⚙️ 금속의 부식(녹슒)과 산화 · 환원 시뮬레이터
+        </h1>
+    </header>
+
+    <main class="max-w-6xl mx-auto w-full flex-1 flex flex-col gap-4">
+
+        <!-- 실험 시나리오 선택 탭 (태블릿용 터치하기 쉬운 대형 버튼) -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button id="tab-corrosion" onclick="switchScenario('CORROSION')" 
+                class="scenario-btn text-left p-4 rounded-2xl border-2 transition-all duration-200 flex items-center justify-between bg-slate-800 border-amber-500 text-white shadow-lg active:scale-98">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-amber-400 block">실험 1 (자연 부식)</span>
+                    <span class="text-lg sm:text-xl font-bold">철못의 녹슒 (철의 산화)</span>
+                </div>
+                <div class="text-3xl">🧱</div>
+            </button>
+            <button id="tab-protection" onclick="switchScenario('PROTECTION')" 
+                class="scenario-btn text-left p-4 rounded-2xl border-2 border-slate-700 bg-slate-800/60 text-slate-400 hover:bg-slate-800 hover:text-white transition-all duration-200 flex items-center justify-between active:scale-98">
+                <div>
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block">실험 2 (부식 방지)</span>
+                    <span class="text-lg sm:text-xl font-bold">음극화 보호 (아연 연결)</span>
+                </div>
+                <div class="text-3xl">🛡️</div>
+            </button>
+        </section>
+
+        <!-- 핵심 제어판: 관점 선택 버튼 & 부식 진행 시간 슬라이더 -->
+        <section class="bg-slate-800/90 backdrop-blur border border-slate-700 rounded-2xl p-4 shadow-xl flex flex-col gap-4">
+            
+            <!-- 관점 선택 버튼 (산화 vs 환원) -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+                <div class="text-center sm:text-left">
+                    <h2 class="text-sm font-semibold text-slate-300">관점 선택 (반응 추적)</h2>
+                    <p class="text-xs text-slate-400">버튼을 눌러 산화 반응과 환원 반응의 대상을 구분해 보세요.</p>
+                </div>
+                <div class="grid grid-cols-3 gap-2 w-full sm:w-auto">
+                    <button id="focus-all" onclick="setFocus('ALL')" 
+                        class="focus-btn py-3 px-4 sm:px-6 rounded-xl font-extrabold text-sm sm:text-base transition-all duration-200 bg-slate-700 text-white shadow border border-slate-600 active:scale-95">
+                        전체 보기
+                    </button>
+                    <button id="focus-ox" onclick="setFocus('OXIDATION')" 
+                        class="focus-btn py-3 px-4 sm:px-6 rounded-xl font-extrabold text-sm sm:text-base transition-all duration-200 bg-rose-950/40 text-rose-300 border border-rose-800/60 hover:bg-rose-900/60 active:scale-95">
+                        🔥 산화 관점
+                    </button>
+                    <button id="focus-red" onclick="setFocus('REDUCTION')" 
+                        class="focus-btn py-3 px-4 sm:px-6 rounded-xl font-extrabold text-sm sm:text-base transition-all duration-200 bg-blue-950/40 text-blue-300 border border-blue-800/60 hover:bg-blue-900/60 active:scale-95">
+                        ❄️ 환원 관점
+                    </button>
+                </div>
+            </div>
+
+            <!-- 시간 경과 슬라이더 -->
+            <div class="bg-slate-950/60 p-3 rounded-xl border border-slate-800 flex flex-col sm:flex-row items-center gap-3">
+                <span class="text-xs font-bold text-amber-400 whitespace-nowrap min-w-[100px] flex items-center gap-1">
+                    ⏳ 시간 경과 조절
+                </span>
+                <input type="range" id="timeSlider" min="0" max="100" value="0" oninput="onSliderChange(this.value)"
+                    class="w-full h-3 bg-slate-700 rounded-lg appearance-none cursor-pointer">
+                <span id="sliderValueText" class="text-xs font-bold text-slate-300 min-w-[70px] text-right font-mono">
+                    0일 후 (초기)
+                </span>
+            </div>
+        </section>
+
+        <!-- 부식 visual 캔버스 및 반응 해석 영역 -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            
+            <!-- 부식 시뮬레이션 캔버스 -->
+            <section class="lg:col-span-7 bg-slate-800/90 rounded-2xl p-4 border border-slate-700 shadow-xl flex flex-col justify-between min-h-[340px]">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse"></span> 실시간 부식 현상 관찰 (수용액 및 공기 접촉)
+                    </span>
+                    <button id="btn-play-toggle" onclick="toggleAutoPlay()" class="text-xs bg-slate-700 hover:bg-slate-600 active:scale-90 text-slate-200 px-3 py-1.5 rounded-lg transition font-medium">
+                        ▶️ 자동 재생
+                    </button>
+                </div>
+
+                <!-- Canvas -->
+                <div class="relative w-full h-[230px] sm:h-[260px] bg-slate-950/90 rounded-xl overflow-hidden border border-slate-800 flex items-center justify-center">
+                    <canvas id="simCanvas" class="w-full h-full block"></canvas>
+                </div>
+
+                <!-- 범례 -->
+                <div id="legend-container" class="flex flex-wrap justify-center gap-3 sm:gap-6 mt-3 text-xs sm:text-sm font-semibold">
+                    <!-- Dynamic legend injected via JS -->
+                </div>
+            </section>
+
+            <!-- 화학 반응식 및 산화·환원 표현 해석 카드 -->
+            <section class="lg:col-span-5 bg-slate-800/90 rounded-2xl p-4 sm:p-5 border border-slate-700 shadow-xl flex flex-col justify-between">
+                <div>
+                    <h3 class="text-xs font-bold text-slate-400 mb-2 tracking-wider">화학 반응식 & 산화·환원 표기</h3>
+                    
+                    <!-- 화학 반응식 카드 -->
+                    <div id="equation-card" class="bg-slate-950/90 p-3.5 rounded-xl border border-slate-800 text-center transition-all duration-300 mb-3">
+                        <div id="equation-display" class="text-base sm:text-lg font-black tracking-wide text-white font-mono leading-relaxed">
+                            <!-- Injected via JS -->
+                        </div>
+                    </div>
+
+                    <!-- 반응물 -> 생성물 변화 카드 -->
+                    <div class="space-y-2.5">
+                        <!-- 산화 반응 카드 -->
+                        <div id="card-ox" class="p-3 rounded-xl border border-slate-700 bg-slate-900/60 transition-all duration-300">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-bold text-rose-400 flex items-center gap-1">
+                                    <span class="w-2 h-2 rounded-full bg-rose-500"></span> 산화 과정 (Oxidation)
+                                </span>
+                                <span id="tag-ox" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-800/50">
+                                    -
+                                </span>
+                            </div>
+                            <div class="text-slate-200 text-xs sm:text-sm font-semibold flex items-center justify-between">
+                                <span id="react-ox-text" class="text-rose-200">반응물</span>
+                                <span class="text-slate-500 text-xs">➔</span>
+                                <span id="prod-ox-text" class="text-slate-300">생성물</span>
+                            </div>
+                            <p id="desc-ox" class="text-xs text-slate-400 mt-1 leading-relaxed">
+                                변화 요인 설명 영역
+                            </p>
+                        </div>
+
+                        <!-- 환원 반응 카드 -->
+                        <div id="card-red" class="p-3 rounded-xl border border-slate-700 bg-slate-900/60 transition-all duration-300">
+                            <div class="flex items-center justify-between mb-1">
+                                <span class="text-xs font-bold text-blue-400 flex items-center gap-1">
+                                    <span class="w-2 h-2 rounded-full bg-blue-500"></span> 환원 과정 (Reduction)
+                                </span>
+                                <span id="tag-red" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-blue-950 text-blue-300 border border-blue-800/50">
+                                    -
+                                </span>
+                            </div>
+                            <div class="text-slate-200 text-xs sm:text-sm font-semibold flex items-center justify-between">
+                                <span id="react-red-text" class="text-blue-200">반응물</span>
+                                <span class="text-slate-500 text-xs">➔</span>
+                                <span id="prod-red-text" class="text-slate-300">생성물</span>
+                            </div>
+                            <p id="desc-red" class="text-xs text-slate-400 mt-1 leading-relaxed">
+                                변화 요인 설명 영역
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 부식 현상 요약 -->
+                <div class="mt-3 pt-2.5 border-t border-slate-700/60 text-xs text-slate-400 flex items-center justify-between">
+                    <span>관찰 상태: <strong id="corrosion-status-text" class="text-amber-300 font-bold">부식 진행 중</strong></span>
+                    <span>관점 모드: <strong id="current-mode-text" class="text-white font-bold">전체 관점</strong></span>
+                </div>
+            </section>
+        </div>
+
+        <!-- 탐구 질문 2가지 (스스로 생각해보기 / 정답 없음) -->
+        <section class="bg-gradient-to-r from-amber-950/40 via-slate-800 to-indigo-950/40 border border-amber-500/30 rounded-2xl p-4 sm:p-5 shadow-xl">
+            <div class="flex items-center gap-2 mb-3">
+                <span class="text-xl">💡</span>
+                <h3 class="text-base sm:text-lg font-black text-amber-200 tracking-tight">생각해볼 탐구 질문 (정답 없이 스스로 이유 찾아보기)</h3>
+            </div>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- 질문 1 -->
+                <div class="bg-slate-900/80 p-3.5 sm:p-4 rounded-xl border border-slate-700/70 flex gap-3 items-start">
+                    <span class="flex-shrink-0 w-6 h-6 rounded-full bg-amber-500/20 text-amber-300 font-bold flex items-center justify-center text-xs border border-amber-500/40">1</span>
+                    <p class="text-xs sm:text-sm text-slate-300 leading-relaxed font-medium">
+                        철 구조물(철교, 선박 등) 표면에 페인트를 칠하거나 기름을 바르면 부식이 일어나지 않는 이유는 무엇일까요? <span class="underline decoration-amber-400/60 decoration-2">부식에 필요한 두 가지 핵심 물질(산소, 물)</span>과의 접촉 관점에서 설명해 보세요.
+                    </p>
+                </div>
+
+                <!-- 질문 2 -->
+                <div class="bg-slate-900/80 p-3.5 sm:p-4 rounded-xl border border-slate-700/70 flex gap-3 items-start">
+                    <span class="flex-shrink-0 w-6 h-6 rounded-full bg-amber-500/20 text-amber-300 font-bold flex items-center justify-center text-xs border border-amber-500/40">2</span>
+                    <p class="text-xs sm:text-sm text-slate-300 leading-relaxed font-medium">
+                        실험 2에서 철 못에 **아연(Zn)**을 붙여두었더니 철이 녹슬지 않고 아연이 먼저 부식되었습니다. <span class="underline decoration-indigo-400/60 decoration-2">어떤 금속이 전자를 더 잘 잃고 산화되는지</span>와 연결하여 음극화 보호 원리를 생각해 보세요.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 푸터 -->
+    <footer class="text-center text-slate-500 text-xs py-2 mt-2">
+        통합과학2 수업용 학생 탐구 도구 | 금속의 부식과 부식 방지 (산화 · 환원)
+    </footer>
+
+    <script>
+        // 시뮬레이터 시나리오 데이터 정의
+        const SCENARIOS = {
+            CORROSION: {
+                title: "철의 자연 부식 (녹슒)",
+                equation: `Fe ➔ Fe²⁺ + 2e⁻<br><span class="text-xs text-slate-400">O₂ + 2H₂O + 4e⁻ ➔ 4OH⁻ (최종: 붉은 녹 Fe₂O₃·nH₂O)</span>`,
+                formattedEq: `<span id="eq-fe" class="px-1.5 py-0.5 rounded transition-all">Fe</span> <span class="text-slate-500">➔</span> <span id="eq-fe2" class="px-1.5 py-0.5 rounded transition-all">Fe²⁺</span> + <span id="eq-e" class="px-1.5 py-0.5 rounded transition-all">2e⁻</span><br><span class="text-xs"><span id="eq-o2" class="px-1.5 py-0.5 rounded transition-all">O₂</span> + <span id="eq-h2o" class="px-1.5 py-0.5 rounded transition-all">2H₂O</span> + <span id="eq-e2" class="px-1.5 py-0.5 rounded transition-all">4e⁻</span> ➔ <span id="eq-oh" class="px-1.5 py-0.5 rounded transition-all">4OH⁻</span></span>`,
+                legend: [
+                    { name: "철 못 (Fe)", color: "#94a3b8" },
+                    { name: "붉은 녹 (Fe₂O₃)", color: "#b91c1c" },
+                    { name: "산소/물 (O₂, H₂O)", color: "#38bdf8" },
+                    { name: "전자 (e⁻)", color: "#facc15" }
+                ],
+                ox: {
+                    reactant: "Fe (철 원자)",
+                    product: "Fe²⁺ (철 이온)",
+                    desc: "철(Fe)이 전자 2개를 잃고 철 이온(Fe²⁺)으로 산화되며 표면이 붉게 녹슬어 갑니다.",
+                    tag: "전자 손실 (Fe 산화)"
+                },
+                red: {
+                    reactant: "O₂ + H₂O (산소와 물)",
+                    product: "OH⁻ (수산화 이온)",
+                    desc: "철이 내놓은 전자를 수분과 산소(O₂)가 받아 수산화 이온(OH⁻)으로 환원됩니다.",
+                    tag: "전자 획득 (O₂ 환원)"
+                }
+            },
+            PROTECTION: {
+                title: "부식 방지 (음극화 보호 / 아연 연결)",
+                equation: `Zn ➔ Zn²⁺ + 2e⁻ (아연 산화)<br><span class="text-xs text-slate-400">철(Fe)은 전자를 받으며 산화가 억제됨 (부식 방지)</span>`,
+                formattedEq: `<span id="eq-zn" class="px-1.5 py-0.5 rounded transition-all">Zn</span> <span class="text-slate-500">➔</span> <span id="eq-zn2" class="px-1.5 py-0.5 rounded transition-all">Zn²⁺</span> + <span id="eq-e-zn" class="px-1.5 py-0.5 rounded transition-all">2e⁻</span><br><span class="text-xs"><span id="eq-fe-prot" class="px-1.5 py-0.5 rounded transition-all">철(Fe) 표면</span>: 전자를 지속 공급받아 <span id="eq-prot-tag" class="px-1.5 py-0.5 rounded transition-all">부식 방지(환원 상태 유지)</span></span>`,
+                legend: [
+                    { name: "철 못 (보호됨)", color: "#e2e8f0" },
+                    { name: "아연 조각 (Zn)", color: "#10b981" },
+                    { name: "이동하는 전자 (e⁻)", color: "#facc15" }
+                ],
+                ox: {
+                    reactant: "Zn (아연 피복/조각)",
+                    product: "Zn²⁺ (아연 이온)",
+                    desc: "철보다 산화되기 쉬운 아연(Zn)이 먼저 전자를 잃고 산화되어 녹아나갑니다. (희생 양극)",
+                    tag: "아연이 대신 산화"
+                },
+                red: {
+                    reactant: "철(Fe) 표면 & 산소",
+                    product: "철 부식 억제 (보호)",
+                    desc: "아연이 제공한 전자가 철로 흘러들어와 철이 전자를 잃고 산화되는 것을 막아줍니다.",
+                    tag: "철의 부식 방지 (환원)"
+                }
+            }
+        };
+
+        let currentScenario = 'CORROSION'; // CORROSION | PROTECTION
+        let currentFocus = 'ALL';         // ALL | OXIDATION | REDUCTION
+        let progress = 0;                  // 0 to 100
+        let isAutoPlaying = false;
+        let autoPlayTimer = null;
+
+        let canvas, ctx;
+
+        window.onload = function() {
+            canvas = document.getElementById('simCanvas');
+            ctx = canvas.getContext('2d');
+            resizeCanvas();
+            window.addEventListener('resize', resizeCanvas);
+
+            updateUI();
+            renderCanvas();
+        };
+
+        function resizeCanvas() {
+            if (!canvas) return;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = rect.width * (window.devicePixelRatio || 1);
+            canvas.height = rect.height * (window.devicePixelRatio || 1);
+            ctx.scale(window.devicePixelRatio || 1, window.devicePixelRatio || 1);
+            renderCanvas();
+        }
+
+        function onSliderChange(val) {
+            progress = parseInt(val, 10);
+            document.getElementById('sliderValueText').innerText = `${Math.floor(progress / 10)}일 후 (${progress}%)`;
+            renderCanvas();
+            updateCorrosionStatusText();
+        }
+
+        function switchScenario(scen) {
+            currentScenario = scen;
+            const tabCor = document.getElementById('tab-corrosion');
+            const tabPro = document.getElementById('tab-protection');
+
+            if (scen === 'CORROSION') {
+                tabCor.className = "scenario-btn text-left p-4 rounded-2xl border-2 transition-all duration-200 flex items-center justify-between bg-slate-800 border-amber-500 text-white shadow-lg active:scale-98";
+                tabPro.className = "scenario-btn text-left p-4 rounded-2xl border-2 border-slate-700 bg-slate-800/60 text-slate-400 hover:bg-slate-800 hover:text-white transition-all duration-200 flex items-center justify-between active:scale-98";
+            } else {
+                tabPro.className = "scenario-btn text-left p-4 rounded-2xl border-2 transition-all duration-200 flex items-center justify-between bg-slate-800 border-amber-500 text-white shadow-lg active:scale-98";
+                tabCor.className = "scenario-btn text-left p-4 rounded-2xl border-2 border-slate-700 bg-slate-800/60 text-slate-400 hover:bg-slate-800 hover:text-white transition-all duration-200 flex items-center justify-between active:scale-98";
+            }
+
+            // Reset progress slider
+            progress = 0;
+            document.getElementById('timeSlider').value = 0;
+            document.getElementById('sliderValueText').innerText = `0일 후 (0%)`;
+
+            updateUI();
+            renderCanvas();
+        }
+
+        function setFocus(focus) {
+            currentFocus = focus;
+            
+            const btnAll = document.getElementById('focus-all');
+            const btnOx = document.getElementById('focus-ox');
+            const btnRed = document.getElementById('focus-red');
+
+            btnAll.className = "focus-btn py-3 px-4 sm:px-6 rounded-xl font-extrabold text-sm sm:text-base transition-all duration-200 bg-slate-800 text-slate-400 border border-slate-700 hover:bg-slate-700 active:scale-95";
+            btnOx.className = "focus-btn py-3 px-4 sm:px-6 rounded-xl font-extrabold text-sm sm:text-base transition-all duration-200 bg-rose-950/30 text-rose-400/70 border border-rose-900/40 hover:bg-rose-900/50 active:scale-95";
+            btnRed.className = "focus-btn py-3 px-4 sm:px-6 rounded-xl font-extrabold text-sm sm:text-base transition-all duration-200 bg-blue-950/30 text-blue-400/70 border border-blue-900/40 hover:bg-blue-900/50 active:scale-95";
+
+            if (focus === 'ALL') {
+                btnAll.className = "focus-btn py-3 px-4 sm:px-6 rounded-xl font-extrabold text-sm sm:text-base transition-all duration-200 bg-slate-700 text-white shadow border border-slate-500 active:scale-95";
+            } else if (focus === 'OXIDATION') {
+                btnOx.className = "focus-btn py-3 px-4 sm:px-6 rounded-xl font-extrabold text-sm sm:text-base transition-all duration-200 bg-rose-600 text-white shadow-lg shadow-rose-900/50 border border-rose-400 active:scale-95";
+            } else if (focus === 'REDUCTION') {
+                btnRed.className = "focus-btn py-3 px-4 sm:px-6 rounded-xl font-extrabold text-sm sm:text-base transition-all duration-200 bg-blue-600 text-white shadow-lg shadow-blue-900/50 border border-blue-400 active:scale-95";
+            }
+
+            updateUI();
+            renderCanvas();
+        }
+
+        function toggleAutoPlay() {
+            isAutoPlaying = !isAutoPlaying;
+            const btn = document.getElementById('btn-play-toggle');
+
+            if (isAutoPlaying) {
+                btn.innerText = "⏸️ 일시 정지";
+                btn.className = "text-xs bg-amber-600 hover:bg-amber-500 active:scale-90 text-white px-3 py-1.5 rounded-lg transition font-medium";
+                autoPlayTimer = setInterval(() => {
+                    progress += 2;
+                    if (progress > 100) progress = 0;
+                    document.getElementById('timeSlider').value = progress;
+                    document.getElementById('sliderValueText').innerText = `${Math.floor(progress / 10)}일 후 (${progress}%)`;
+                    updateCorrosionStatusText();
+                    renderCanvas();
+                }, 100);
+            } else {
+                btn.innerText = "▶️ 자동 재생";
+                btn.className = "text-xs bg-slate-700 hover:bg-slate-600 active:scale-90 text-slate-200 px-3 py-1.5 rounded-lg transition font-medium";
+                clearInterval(autoPlayTimer);
+            }
+        }
+
+        function updateUI() {
+            const data = SCENARIOS[currentScenario];
+
+            document.getElementById('equation-display').innerHTML = data.formattedEq;
+
+            const modeMap = { ALL: "전체 관점", OXIDATION: "산화 집중 관점 🔥", REDUCTION: "환원 집중 관점 ❄️" };
+            document.getElementById('current-mode-text').innerText = modeMap[currentFocus];
+
+            document.getElementById('react-ox-text').innerText = data.ox.reactant;
+            document.getElementById('prod-ox-text').innerText = data.ox.product;
+            document.getElementById('desc-ox').innerText = data.ox.desc;
+            document.getElementById('tag-ox').innerText = data.ox.tag;
+
+            document.getElementById('react-red-text').innerText = data.red.reactant;
+            document.getElementById('prod-red-text').innerText = data.red.product;
+            document.getElementById('desc-red').innerText = data.red.desc;
+            document.getElementById('tag-red').innerText = data.red.tag;
+
+            const legendContainer = document.getElementById('legend-container');
+            legendContainer.innerHTML = data.legend.map(item => `
+                <div class="flex items-center gap-1.5">
+                    <span class="w-3.5 h-3.5 rounded-full shadow" style="background-color: ${item.color}"></span>
+                    <span class="text-slate-300">${item.name}</span>
+                </div>
+            `).join('');
+
+            // Highlight cards based on Focus
+            const cardOx = document.getElementById('card-ox');
+            const cardRed = document.getElementById('card-red');
+
+            cardOx.classList.remove('glow-oxidation', 'border-rose-500', 'bg-rose-950/40');
+            cardRed.classList.remove('glow-reduction', 'border-blue-500', 'bg-blue-950/40');
+
+            if (currentFocus === 'OXIDATION') {
+                cardOx.classList.add('glow-oxidation', 'border-rose-500', 'bg-rose-950/40');
+            } else if (currentFocus === 'REDUCTION') {
+                cardRed.classList.add('glow-reduction', 'border-blue-500', 'bg-blue-950/40');
+            }
+
+            highlightEquation();
+            updateCorrosionStatusText();
+        }
+
+        function updateCorrosionStatusText() {
+            const statusEl = document.getElementById('corrosion-status-text');
+            if (currentScenario === 'CORROSION') {
+                if (progress < 15) statusEl.innerText = "깨끗한 상태 (부식 없음)";
+                else if (progress < 60) statusEl.innerText = "부분 녹슒 진행 중 🧱";
+                else statusEl.innerText = "심각하게 녹슒 (부식 완료) ⚠️";
+            } else {
+                if (progress < 15) statusEl.innerText = "아연 보호 초기 상태";
+                else if (progress < 60) statusEl.innerText = "아연 산화 중 (철은 깨끗함) 🛡️";
+                else statusEl.innerText = "아연 희생 완료 (철 완벽 보호됨) ✨";
+            }
+        }
+
+        function highlightEquation() {
+            const eqBox = document.getElementById('equation-card');
+            eqBox.className = "bg-slate-950/90 p-3.5 rounded-xl border transition-all duration-300 mb-3 ";
+
+            if (currentFocus === 'OXIDATION') {
+                eqBox.className += "border-rose-500/80 shadow-lg shadow-rose-950/40";
+            } else if (currentFocus === 'REDUCTION') {
+                eqBox.className += "border-blue-500/80 shadow-lg shadow-blue-950/40";
+            } else {
+                eqBox.className += "border-slate-800";
+            }
+
+            // Chemical formula element highlights
+            if (currentScenario === 'CORROSION') {
+                const eqFe = document.getElementById('eq-fe');
+                const eqFe2 = document.getElementById('eq-fe2');
+                const eqO2 = document.getElementById('eq-o2');
+                const eqOH = document.getElementById('eq-oh');
+
+                resetEqHighlights([eqFe, eqFe2, eqO2, eqOH]);
+
+                if (currentFocus === 'OXIDATION' || currentFocus === 'ALL') {
+                    if (eqFe) eqFe.className = "px-1.5 py-0.5 rounded bg-rose-900/60 text-rose-300 font-bold border border-rose-600/50";
+                    if (eqFe2) eqFe2.className = "px-1.5 py-0.5 rounded bg-rose-900/60 text-rose-300 font-bold border border-rose-600/50";
+                }
+                if (currentFocus === 'REDUCTION' || currentFocus === 'ALL') {
+                    if (eqO2) eqO2.className = "px-1.5 py-0.5 rounded bg-blue-900/60 text-blue-300 font-bold border border-blue-600/50";
+                    if (eqOH) eqOH.className = "px-1.5 py-0.5 rounded bg-blue-900/60 text-blue-300 font-bold border border-blue-600/50";
+                }
+            } else {
+                const eqZn = document.getElementById('eq-zn');
+                const eqZn2 = document.getElementById('eq-zn2');
+                const eqFeProt = document.getElementById('eq-fe-prot');
+
+                resetEqHighlights([eqZn, eqZn2, eqFeProt]);
+
+                if (currentFocus === 'OXIDATION' || currentFocus === 'ALL') {
+                    if (eqZn) eqZn.className = "px-1.5 py-0.5 rounded bg-rose-900/60 text-rose-300 font-bold border border-rose-600/50";
+                    if (eqZn2) eqZn2.className = "px-1.5 py-0.5 rounded bg-rose-900/60 text-rose-300 font-bold border border-rose-600/50";
+                }
+                if (currentFocus === 'REDUCTION' || currentFocus === 'ALL') {
+                    if (eqFeProt) eqFeProt.className = "px-1.5 py-0.5 rounded bg-blue-900/60 text-blue-300 font-bold border border-blue-600/50";
+                }
+            }
+        }
+
+        function resetEqHighlights(elements) {
+            elements.forEach(el => {
+                if (el) el.className = "px-1.5 py-0.5 rounded transition-all text-slate-200";
+            });
+        }
+
+        function renderCanvas() {
+            if (!ctx || !canvas) return;
+            const w = canvas.width / (window.devicePixelRatio || 1);
+            const h = canvas.height / (window.devicePixelRatio || 1);
+
+            ctx.clearRect(0, 0, w, h);
+
+            // Beaker / Water Environment Background
+            const beakerTop = h * 0.25;
+            const waterLevel = h * 0.35;
+
+            // Draw Air vs Water Region
+            ctx.fillStyle = '#0f172a'; // Air area
+            ctx.fillRect(0, 0, w, waterLevel);
+
+            ctx.fillStyle = '#0284c71a'; // Water solution area
+            ctx.fillRect(0, waterLevel, w, h - waterLevel);
+
+            // Water surface line
+            ctx.strokeStyle = '#38bdf888';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(0, waterLevel);
+            ctx.lineTo(w, waterLevel);
+            ctx.stroke();
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = '11px sans-serif';
+            ctx.fillText('공기 (산소 O₂)', 15, waterLevel - 10);
+            ctx.fillText('수용액 (물 H₂O)', 15, waterLevel + 20);
+
+            if (currentScenario === 'CORROSION') {
+                drawNaturalCorrosion(w, h, progress / 100);
+            } else {
+                drawCathodicProtection(w, h, progress / 100);
+            }
+        }
+
+        // Scenario 1: Iron Rusting (Fe -> Fe2+ + 2e-)
+        function drawNaturalCorrosion(w, h, p) {
+            const oxAlpha = (currentFocus === 'REDUCTION') ? 0.3 : 1.0;
+            const redAlpha = (currentFocus === 'OXIDATION') ? 0.3 : 1.0;
+
+            const nailX = w * 0.5;
+            const nailY = h * 0.2;
+            const nailW = 36;
+            const nailH = h * 0.65;
+
+            // 1. Base Iron Nail (Fe)
+            ctx.save();
+            ctx.globalAlpha = oxAlpha;
+
+            if (currentFocus === 'OXIDATION') {
+                ctx.shadowColor = '#ef4444';
+                ctx.shadowBlur = 15;
+            }
+
+            // Silver metallic iron body
+            ctx.fillStyle = '#94a3b8';
+            ctx.beginPath();
+            ctx.roundRect(nailX - nailW/2, nailY, nailW, nailH, 6);
+            ctx.fill();
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Iron Head
+            ctx.fillStyle = '#64748b';
+            ctx.fillRect(nailX - nailW, nailY - 8, nailW * 2, 10);
+
+            // Label "Fe"
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Fe', nailX, nailY + nailH / 2);
+            ctx.restore();
+
+            // 2. Rust Layer (Fe2O3) growing with progress (p)
+            if (p > 0.05) {
+                ctx.save();
+                ctx.globalAlpha = oxAlpha * Math.min(1, p * 1.5);
+
+                // Brownish-red rust texture on nail surface
+                const rustColor = `rgba(185, 28, 28, ${p * 0.95})`;
+                ctx.fillStyle = rustColor;
+
+                // Rust patches on nail body
+                const patchHeight = nailH * p;
+                ctx.beginPath();
+                ctx.roundRect(nailX - nailW/2 - 3, nailY + (nailH - patchHeight), nailW + 6, patchHeight, 4);
+                ctx.fill();
+
+                // Rust specks
+                ctx.fillStyle = '#7f1d1d';
+                for (let i = 0; i < 12 * p; i++) {
+                    const rx = nailX - nailW/2 + (i * 7) % nailW;
+                    const ry = nailY + nailH - (i * 15) % patchHeight;
+                    ctx.beginPath();
+                    ctx.arc(rx, ry, 3 + (i % 3), 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            // 3. Oxygen / Water Molecules & Electrons Movement
+            if (p > 0.1) {
+                // Oxygen molecules floating around nail (Reduction focus target)
+                ctx.save();
+                ctx.globalAlpha = redAlpha;
+
+                if (currentFocus === 'REDUCTION') {
+                    ctx.shadowColor = '#3b82f6';
+                    ctx.shadowBlur = 15;
+                }
+
+                const o2X = nailX + 60;
+                const o2Y = h * 0.35 + Math.sin(p * Math.PI * 2) * 10;
+
+                // O2 Molecule
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath();
+                ctx.arc(o2X - 8, o2Y, 10, 0, Math.PI * 2);
+                ctx.arc(o2X + 8, o2Y, 10, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 10px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('O', o2X - 8, o2Y);
+                ctx.fillText('O', o2X + 8, o2Y);
+
+                // Electrons transfer arrow
+                ctx.strokeStyle = '#facc15';
+                ctx.lineWidth = 2.5;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.moveTo(nailX + nailW/2, h * 0.45);
+                ctx.lineTo(o2X - 18, o2Y);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            // Status label
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(p === 0 ? "초기 상태 (녹 없는 깨끗한 철)" : `산화 진행 중 (표면 녹 생성: ${Math.round(p*100)}%)`, w / 2, h - 12);
+        }
+
+        // Scenario 2: Cathodic Protection (Zinc wrapped around Iron Nail)
+        function drawCathodicProtection(w, h, p) {
+            const oxAlpha = (currentFocus === 'REDUCTION') ? 0.3 : 1.0;
+            const redAlpha = (currentFocus === 'OXIDATION') ? 0.3 : 1.0;
+
+            const nailX = w * 0.42;
+            const nailY = h * 0.2;
+            const nailW = 34;
+            const nailH = h * 0.65;
+
+            // 1. Protected Iron Nail (Fe remains shiny and silver!)
+            ctx.save();
+            ctx.globalAlpha = redAlpha;
+
+            if (currentFocus === 'REDUCTION') {
+                ctx.shadowColor = '#3b82f6';
+                ctx.shadowBlur = 15;
+            }
+
+            ctx.fillStyle = '#cbd5e1'; // Clean metallic silver
+            ctx.beginPath();
+            ctx.roundRect(nailX - nailW/2, nailY, nailW, nailH, 6);
+            ctx.fill();
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            // Nail Head
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillRect(nailX - nailW, nailY - 8, nailW * 2, 10);
+
+            // Label "Fe (보호됨)"
+            ctx.fillStyle = '#0f172a';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Fe (깨끗함)', nailX, nailY + nailH / 2);
+            ctx.restore();
+
+            // 2. Sacrificial Zinc Anode Block/Wire attached to Iron
+            const znX = w * 0.68;
+            const znY = nailY + nailH * 0.4;
+            const znSize = 44 - (p * 18); // Zinc dissolves/erodes over time as it oxidizes!
+
+            // Wire connecting Zinc to Iron
+            ctx.save();
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(nailX + nailW/2, znY);
+            ctx.lineTo(znX - znSize/2, znY);
+            ctx.stroke();
+            ctx.restore();
+
+            // Zinc Block (Oxidation Focus Target)
+            ctx.save();
+            ctx.globalAlpha = oxAlpha;
+
+            if (currentFocus === 'OXIDATION') {
+                ctx.shadowColor = '#ef4444';
+                ctx.shadowBlur = 15;
+            }
+
+            ctx.fillStyle = '#10b981'; // Greenish emerald zinc metal indicator
+            ctx.beginPath();
+            ctx.roundRect(znX - znSize/2, znY - znSize/2, znSize, znSize, 8);
+            ctx.fill();
+            ctx.strokeStyle = '#6ee7b7';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('Zn', znX, znY);
+            ctx.restore();
+
+            // 3. Electron Flow Animation (Yellow e- dots moving from Zn to Fe)
+            if (p > 0) {
+                ctx.save();
+                const eX = (znX - znSize/2) - ((znX - znSize/2 - (nailX + nailW/2)) * ((p * 4) % 1));
+                ctx.fillStyle = '#facc15';
+                ctx.shadowColor = '#fde047';
+                ctx.shadowBlur = 8;
+                ctx.beginPath();
+                ctx.arc(eX, znY, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#000000';
+                ctx.font = 'bold 8px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('e⁻', eX, znY);
+                ctx.restore();
+            }
+
+            // Status label
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = 'bold 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`아연(Zn)이 대신 산화되어 철(Fe)이 녹슬지 않음 (보호율: 100%)`, w / 2, h - 12);
+        }
+    </script>
+</body>
+</html>
